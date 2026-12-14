@@ -91,3 +91,66 @@ export default function Login({ setUser }) {
         )}
 
         <input
+          type="tel"
+          placeholder="Phone Number (10 digit)"
+          required
+          className="w-full p-2.5 border rounded-xl"
+          value={form.phone}
+          onChange={(e) => setForm({ ...form, phone: e.target.value })}
+        />
+
+        <input
+          type="password"
+          placeholder="Password"
+          required
+          className="w-full p-2.5 border rounded-xl"
+          value={form.password}
+          onChange={(e) => setForm({ ...form, password: e.target.value })}
+        />
+
+        {isRegister && (form.role === "customer" || form.role === "rider") && (
+          <>
+            <input
+              type="text"
+              placeholder={
+                form.role === "rider"
+                  ? "Kon Gram / Route-e Delivery Dibe"
+                  : "Gram / Para-r Nam"
+              }
+              required
+              className="w-full p-2.5 border rounded-xl"
+              value={form.address}
+              onChange={(e) => setForm({ ...form, address: e.target.value })}
+            />
+            {form.role === "customer" && (
+              <input
+                type="text"
+                placeholder="Landmark (e.g., School mor, Club-er pashe)"
+                className="w-full p-2.5 border rounded-xl"
+                value={form.landmark}
+                onChange={(e) => setForm({ ...form, landmark: e.target.value })}
+              />
+            )}
+          </>
+        )}
+
+        <button
+          type="submit"
+          className="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 rounded-xl transition"
+        >
+          {isRegister ? "Register Koro" : "Login Koro"}
+        </button>
+      </form>
+
+      <p className="text-center text-sm text-gray-600 mt-4">
+        {isRegister ? "Agei account ache?" : "Notun user?"}
+        <button
+          onClick={() => setIsRegister(!isRegister)}
+          className="text-orange-600 font-semibold ml-1 underline"
+        >
+          {isRegister ? "Login koro" : "Register koro"}
+        </button>
+      </p>
+    </div>
+  );
+}
