@@ -6,6 +6,7 @@ import ShopMenu from "./pages/ShopMenu";
 import Login from "./pages/Login";
 import VendorDashboard from "./pages/VendorDashboard";
 import MyOrders from "./pages/MyOrders";
+import RiderDashboard from "./pages/RiderDashboard";
 
 export default function App() {
   const [user, setUser] = useState(() => {
@@ -88,6 +89,10 @@ export default function App() {
                     <Link to="/vendor" className="text-orange-600 font-bold">
                       Dashboard
                     </Link>
+                  ) : user.role === "rider" ? (
+                    <Link to="/rider" className="text-orange-600 font-bold">
+                      Rider Panel
+                    </Link>
                   ) : (
                     <Link to="/my-orders" className="hover:text-orange-600">
                       My Orders
@@ -150,6 +155,7 @@ export default function App() {
             <Route path="/login" element={<Login setUser={setUser} />} />
             <Route path="/vendor" element={<VendorDashboard user={user} />} />
             <Route path="/my-orders" element={<MyOrders />} />
+            <Route path="/rider" element={<RiderDashboard />} />
           </Routes>
         </main>
 
@@ -200,6 +206,14 @@ export default function App() {
                 <li>
                   <Link to="/vendor" className="hover:text-white">
                     Vendor Dashboard
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/login"
+                    className="hover:text-white text-orange-400"
+                  >
+                    Delivery Partner (8 AM - 7:30 PM)
                   </Link>
                 </li>
               </ul>

@@ -3,15 +3,17 @@ const mongoose = require("mongoose");
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
-    phone: { type: String, required: true, unique: true },
+    email: { type: String, required: true, unique: true },
     password: { type: String, required: true },
+    phone: { type: String, default: "" },
     role: {
       type: String,
-      enum: ["customer", "vendor", "admin"],
+      enum: ["customer", "vendor", "rider"],
       default: "customer",
     },
-    address: { type: String, default: "" },
-    landmark: { type: String, default: "" },
+    isOnline: { type: Boolean, default: false },
+    vehicleInfo: { type: String, default: "" },
+    totalEarnings: { type: Number, default: 0 },
   },
   { timestamps: true },
 );

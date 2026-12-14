@@ -38,6 +38,15 @@ const orderSchema = new mongoose.Schema(
       ],
       default: "Placed",
     },
+    riderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    deliveryCommission: {
+      type: Number,
+      default: 25,
+    },
   },
   { timestamps: true },
 );

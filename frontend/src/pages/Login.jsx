@@ -24,7 +24,14 @@ export default function Login({ setUser }) {
       localStorage.setItem("token", data.token);
       localStorage.setItem("user", JSON.stringify(data.user));
       setUser(data.user);
-      navigate(data.user.role === "vendor" ? "/vendor" : "/");
+
+      if (data.user.role === "vendor") {
+        navigate("/vendor");
+      } else if (data.user.role === "rider") {
+        navigate("/rider");
+      } else {
+        navigate("/");
+      }
     } catch (err) {
       setError(err.response?.data?.message || "Kichu ekta somossa hoyeche");
     }
@@ -37,7 +44,7 @@ export default function Login({ setUser }) {
       </h2>
       <p className="text-sm text-gray-500 text-center mb-6">
         {isRegister
-          ? "Customer ba Dokandar hisebe register koro"
+          ? "Customer, Dokandar ba Delivery Rider hisebe register koro"
           : "Phone number diye login koro"}
       </p>
 
@@ -63,11 +70,18 @@ export default function Login({ setUser }) {
                 <option value="vendor">
                   Restaurant / Stall Owner (Khabar Bikri Korbo)
                 </option>
+                <option value="rider">
+                  Delivery Partner (Amazon/Flipkart Rider - 8 AM to 7:30 PM)
+                </option>
               </select>
             </div>
             <input
               type="text"
-              placeholder="Tomar Nam / Malik-er Nam"
+              placeholder={
+                form.role === "rider"
+                  ? "Rider-er Nam"
+                  : "Tomar Nam / Malik-er Nam"
+              }
               required
               className="w-full p-2.5 border rounded-xl"
               value={form.name}
@@ -77,60 +91,3 @@ export default function Login({ setUser }) {
         )}
 
         <input
-          type="tel"
-          placeholder="Phone Number (10 digit)"
-          required
-          className="w-full p-2.5 border rounded-xl"
-          value={form.phone}
-          onChange={(e) => setForm({ ...form, phone: e.target.value })}
-        />
-
-        <input
-          type="password"
-          placeholder="Password"
-          required
-          className="w-full p-2.5 border rounded-xl"
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-        />
-
-        {isRegister && form.role === "customer" && (
-          <>
-            <input
-              type="text"
-              placeholder="Gram / Para-r Nam"
-              required
-              className="w-full p-2.5 border rounded-xl"
-              value={form.address}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-            />
-            <input
-              type="text"
-              placeholder="Landmark (e.g., School mor, Club-er pashe)"
-              className="w-full p-2.5 border rounded-xl"
-              value={form.landmark}
-              onChange={(e) => setForm({ ...form, landmark: e.target.value })}
-            />
-          </>
-        )}
-
-        <button
-          type="submit"
-          className="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 rounded-xl transition"
-        >
-          {isRegister ? "Register Koro" : "Login Koro"}
-        </button>
-      </form>
-
-      <p className="text-center text-sm text-gray-600 mt-4">
-        {isRegister ? "Agei account ache?" : "Notun user?"}
-        <button
-          onClick={() => setIsRegister(!isRegister)}
-          className="text-orange-600 font-semibold ml-1 underline"
-        >
-          {isRegister ? "Login koro" : "Register koro"}
-        </button>
-      </p>
-    </div>
-  );
-}
