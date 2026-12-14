@@ -2,25 +2,73 @@ import { useEffect, useState, useRef } from "react";
 import API from "../api";
 
 export default function RiderDashboard() {
+  const savedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const [isDutyOn, setIsDutyOn] = useState(true);
+  const [liveLocation, setLiveLocation] = useState(savedUser.address || "");
   const [shiftActive, setShiftActive] = useState(true);
   const [shiftMsg, setShiftMsg] = useState("");
   const [availableOrders, setAvailableOrders] = useState([]);
   const [myDeliveries, setMyDeliveries] = useState([]);
-  const prevOrderCount = useRef(0);
+  const prevOrderIds = useRef(new Set());
 
   useEffect(() => {
     if ("Notification" in window && Notification.permission !== "granted") {
       Notification.requestPermission();
     }
+    // Initial duty & live location sync
+    API.patch("/orders/rider/duty", {
+      isOnline: true,
+      liveLocation: savedUser.address || "",
+    }).catch(() => {});
   }, []);
 
+  const playAlertBeep = () => {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    } catch (e) {}
+  };
+
   const triggerPhoneNotification = (order) => {
+    playAlertBeep();
     if ("Notification" in window && Notification.permission === "granted") {
-      new Notification("Notun Food Delivery! (Your Food)", {
-        body: `${order.shopId?.shopName || "Shop"} theke ${order.deliveryAddress} - Commission: ₹${order.deliveryCommission || 25}`,
+      new Notification("Notun Confirmed Order! (Your Food)", {
+        body: `${order.shopId?.shopName || "Shop"} -> ${order.deliveryAddress} | ${order.paymentMethod} ₹${order.grandTotal} | Commission: ₹${order.deliveryCommission || 25}`,
         icon: "/favicon.svg",
       });
+    }
+  };
+
+  const handleToggleDuty = async () => {
+    const nextState = !isDutyOn;
+    setIsDutyOn(nextState);
+    try {
+      await API.patch("/orders/rider/duty", {
+        isOnline: nextState,
+        liveLocation,
+      });
+      fetchOrders();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleUpdateLocation = async (e) => {
+    e.preventDefault();
+    try {
+      await API.patch("/orders/rider/duty", {
+        isOnline: isDutyOn,
+        liveLocation,
+      });
+      alert(`Ajker Live Route "${liveLocation}" save hoyeche!`);
+      fetchOrders();
+    } catch (err) {
+      alert("Location update hoyni");
     }
   };
 
@@ -31,14 +79,14 @@ export default function RiderDashboard() {
       setShiftMsg(res.data.message || "");
       const newOrders = res.data.orders || [];
 
-      if (
-        isDutyOn &&
-        newOrders.length > prevOrderCount.current &&
-        newOrders.length > 0
-      ) {
-        triggerPhoneNotification(newOrders[0]);
+      if (isDutyOn) {
+        newOrders.forEach((order) => {
+          if (!prevOrderIds.current.has(order._id)) {
+            triggerPhoneNotification(order);
+          }
+        });
       }
-      prevOrderCount.current = newOrders.length;
+      prevOrderIds.current = new Set(newOrders.map((o) => o._id));
       setAvailableOrders(newOrders);
 
       const myRes = await API.get("/orders/rider/my-deliveries");
@@ -50,9 +98,9 @@ export default function RiderDashboard() {
 
   useEffect(() => {
     fetchOrders();
-    const interval = setInterval(fetchOrders, 10000);
+    const interval = setInterval(fetchOrders, 5000); // Prottek 5 second-e live check
     return () => clearInterval(interval);
-  }, [isDutyOn]);
+  }, [isDutyOn, liveLocation]);
 
   const handleAcceptDelivery = async (orderId) => {
     try {
@@ -95,9 +143,9 @@ export default function RiderDashboard() {
           borderRadius: "12px",
         }}
       >
-        <h2 style={{ margin: 0 }}>Rider Partner Panel (8:00 AM - 7:30 PM)</h2>
-        <p style={{ margin: "6px 0 12px" }}>
-          Amazon / Flipkart route-er pashe extra delivery kore commission nao
+        <h2 style={{ margin: 0 }}>Rider Live Panel (8:00 AM - 7:30 PM)</h2>
+        <p style={{ margin: "6px 0 12px", fontSize: "14px" }}>
+          Customer order confirm korlei tomar route-e live alert ashbe
         </p>
         <div
           style={{
@@ -107,7 +155,7 @@ export default function RiderDashboard() {
           }}
         >
           <button
-            onClick={() => setIsDutyOn(!isDutyOn)}
+            onClick={handleToggleDuty}
             style={{
               padding: "8px 16px",
               borderRadius: "20px",
@@ -118,13 +166,54 @@ export default function RiderDashboard() {
               color: "#fff",
             }}
           >
-            {isDutyOn ? "ON DUTY (Alert Active)" : "OFF DUTY"}
+            {isDutyOn ? "ON DUTY (Live)" : "OFF DUTY"}
           </button>
           <div style={{ fontWeight: "bold", fontSize: "18px" }}>
             Mot Commission: ₹{totalCommission}
           </div>
         </div>
       </div>
+
+      {/* Ajker Live Location / Route Set Box */}
+      <form
+        onSubmit={handleUpdateLocation}
+        style={{
+          display: "flex",
+          gap: "8px",
+          marginTop: "14px",
+          background: "#fff",
+          padding: "10px",
+          borderRadius: "10px",
+          border: "1px solid #e5e7eb",
+        }}
+      >
+        <input
+          type="text"
+          placeholder="Ajker Live Gram / Route (e.g., Mirjapur)"
+          value={liveLocation}
+          onChange={(e) => setLiveLocation(e.target.value)}
+          style={{
+            flex: 1,
+            padding: "8px 10px",
+            borderRadius: "8px",
+            border: "1px solid #d1d5db",
+          }}
+        />
+        <button
+          type="submit"
+          style={{
+            padding: "8px 14px",
+            background: "#111827",
+            color: "#fff",
+            border: "none",
+            borderRadius: "8px",
+            fontWeight: "bold",
+            cursor: "pointer",
+          }}
+        >
+          Set Route
+        </button>
+      </form>
 
       {!shiftActive && (
         <div
@@ -141,12 +230,12 @@ export default function RiderDashboard() {
       )}
 
       <h3 style={{ marginTop: "20px" }}>
-        Notun Delivery Request ({isDutyOn ? availableOrders.length : 0})
+        Live Confirmed Orders ({isDutyOn ? availableOrders.length : 0})
       </h3>
       {isDutyOn && availableOrders.length === 0 && (
-        <p style={{ color: "#666" }}>
-          Ekhon kono pending delivery nei. Notun order ashlei phone-e
-          notification jabe...
+        <p style={{ color: "#666", fontSize: "14px" }}>
+          Tomar route-e kono notun order nei. Customer order korlei sound +
+          notification ashbe...
         </p>
       )}
 
@@ -175,11 +264,11 @@ export default function RiderDashboard() {
               </span>
             </div>
             <p style={{ margin: "6px 0" }}>
-              Drop Address: <b>{order.deliveryAddress}</b>
+              Drop Location: <b>{order.deliveryAddress}</b>
             </p>
             <p style={{ margin: "4px 0", fontSize: "14px" }}>
-              COD Collect Amount: <b>₹{order.grandTotal}</b> (
-              {order.paymentMethod})
+              Payment: <b>{order.paymentMethod}</b> | Bill:{" "}
+              <b>₹{order.grandTotal}</b>
             </p>
             <button
               onClick={() => handleAcceptDelivery(order._id)}
@@ -209,14 +298,15 @@ export default function RiderDashboard() {
             borderRadius: "10px",
             padding: "12px",
             marginBottom: "10px",
+            background: "#fff",
           }}
         >
           <div>
             <b>{order.shopId?.shopName}</b> → {order.deliveryAddress}
           </div>
           <div style={{ fontSize: "14px", margin: "4px 0" }}>
-            Customer Phone: <b>{order.customerPhone}</b> | Bill: ₹
-            {order.grandTotal} | Status: <b>{order.status}</b>
+            Customer Phone: <b>{order.customerPhone}</b> | {order.paymentMethod}{" "}
+            ₹{order.grandTotal} | Status: <b>{order.status}</b>
           </div>
           {order.status === "Out for Delivery" && (
             <button

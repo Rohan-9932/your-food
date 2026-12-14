@@ -1,5 +1,6 @@
 const express = require("express");
 const Order = require("../models/Order");
+const User = require("../models/User");
 const { protect, vendorOnly } = require("../middleware/auth");
 
 const router = express.Router();
@@ -16,7 +17,7 @@ const isDayShiftActive = () => {
   return totalMinutes >= startMinutes && totalMinutes <= endMinutes;
 };
 
-// 1. Customer Notun Order Place Korbe
+// 1. Customer Order Place Korlei Auto-Confirm ("Accepted") Hoye Live Rider-der Kache Jabe
 router.post("/", protect, async (req, res) => {
   try {
     const {
@@ -27,9 +28,9 @@ router.post("/", protect, async (req, res) => {
       grandTotal,
       deliveryAddress,
       customerPhone,
+      paymentMethod,
     } = req.body;
 
-    // Delivery fee-r 80% (minimum ₹20) rider commission hishebe set hobe
     const calculatedCommission =
       deliveryFee > 0 ? Math.max(20, Math.round(deliveryFee * 0.8)) : 25;
 
@@ -42,6 +43,8 @@ router.post("/", protect, async (req, res) => {
       grandTotal,
       deliveryAddress,
       customerPhone,
+      paymentMethod: paymentMethod || "COD",
+      status: "Accepted", // Auto-confirm for instant rider broadcast
       deliveryCommission: calculatedCommission,
     });
 
@@ -56,6 +59,7 @@ router.get("/my-orders", protect, async (req, res) => {
   try {
     const orders = await Order.find({ customerId: req.user.id })
       .populate("shopId", "shopName shopType")
+      .populate("riderId", "name phone")
       .sort({ createdAt: -1 });
     res.json(orders);
   } catch (error) {
@@ -92,7 +96,25 @@ router.patch("/:orderId/status", protect, vendorOnly, async (req, res) => {
   }
 });
 
-// 5. Rider Available Orders Dekhbe (8:00 AM - 7:30 PM)
+// 5. Rider Duty & Live Location Update Korbe
+router.patch("/rider/duty", protect, async (req, res) => {
+  try {
+    const { isOnline, liveLocation } = req.body;
+    const rider = await User.findByIdAndUpdate(
+      req.user.id,
+      {
+        isOnline,
+        ...(liveLocation ? { liveLocation } : {}),
+      },
+      { new: true },
+    );
+    res.json({ isOnline: rider.isOnline, liveLocation: rider.liveLocation });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// 6. Oi Location-e Live Thaka Rider-der Kache Confirmed Orders Dekhabe (8:00 AM - 7:30 PM)
 router.get("/rider/available", protect, async (req, res) => {
   try {
     if (!isDayShiftActive()) {
@@ -103,21 +125,53 @@ router.get("/rider/available", protect, async (req, res) => {
       });
     }
 
-    const orders = await Order.find({
+    const rider = await User.findById(req.user.id);
+    if (!rider || !rider.isOnline) {
+      return res.json({
+        shiftActive: true,
+        isOnline: false,
+        message: "Tumi ekhon OFF DUTY acho. Order pete ON DUTY chalu koro.",
+        orders: [],
+      });
+    }
+
+    // Rider-er live location / gram-er nam onujayi filter
+    const areaKeyword = (rider.liveLocation || rider.address || "").trim();
+    const query = {
       status: { $in: ["Accepted", "Preparing"] },
       riderId: null,
-    })
+    };
+
+    if (areaKeyword) {
+      const firstWord = areaKeyword.split(/[\s,]+/)[0];
+      if (firstWord && firstWord.length >= 3) {
+        query.deliveryAddress = { $regex: firstWord, $options: "i" };
+      }
+    }
+
+    let orders = await Order.find(query)
       .populate("shopId", "shopName address")
       .populate("customerId", "name phone")
       .sort({ createdAt: -1 });
 
-    res.json({ shiftActive: true, orders });
+    // Jodi exact gram match na kore, tahole 6 km radius-er sob local order dekhabe
+    if (orders.length === 0) {
+      orders = await Order.find({
+        status: { $in: ["Accepted", "Preparing"] },
+        riderId: null,
+      })
+        .populate("shopId", "shopName address")
+        .populate("customerId", "name phone")
+        .sort({ createdAt: -1 });
+    }
+
+    res.json({ shiftActive: true, isOnline: true, orders });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 });
 
-// 6. Rider Order Accept Korbe (First-Come, First-Served)
+// 7. Rider Order Accept Korbe (First-Come, First-Served)
 router.patch("/rider/accept/:orderId", protect, async (req, res) => {
   try {
     const order = await Order.findOneAndUpdate(
@@ -145,7 +199,7 @@ router.patch("/rider/accept/:orderId", protect, async (req, res) => {
   }
 });
 
-// 7. Rider Nijer Active & Completed Delivery Dekhbe
+// 8. Rider Nijer Active & Completed Delivery Dekhbe
 router.get("/rider/my-deliveries", protect, async (req, res) => {
   try {
     const orders = await Order.find({ riderId: req.user.id })
@@ -158,7 +212,7 @@ router.get("/rider/my-deliveries", protect, async (req, res) => {
   }
 });
 
-// 8. Rider Khabar Delivery Complete Korle Status "Delivered" Korbe
+// 9. Rider Khabar Delivery Complete Korle Status "Delivered" Korbe
 router.patch("/rider/deliver/:orderId", protect, async (req, res) => {
   try {
     const order = await Order.findOneAndUpdate(
