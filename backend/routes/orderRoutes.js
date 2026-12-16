@@ -31,20 +31,21 @@ router.post("/", protect, async (req, res) => {
       paymentMethod,
     } = req.body;
 
-    const calculatedCommission =
-      deliveryFee > 0 ? Math.max(20, Math.round(deliveryFee * 0.8)) : 25;
+    const fee = Number(deliveryFee) || 30;
+    // ₹30 hole rider pabe ₹25 (₹5 platform), ₹60 hole rider pabe ₹50 (₹10 platform)
+    const calculatedCommission = fee >= 60 ? 50 : 25;
 
     const order = await Order.create({
       customerId: req.user.id,
       shopId,
       items,
       foodTotal,
-      deliveryFee,
+      deliveryFee: fee,
       grandTotal,
       deliveryAddress,
       customerPhone,
       paymentMethod: paymentMethod || "COD",
-      status: "Accepted", // Auto-confirm for instant rider broadcast
+      status: "Accepted",
       deliveryCommission: calculatedCommission,
     });
 
@@ -135,7 +136,6 @@ router.get("/rider/available", protect, async (req, res) => {
       });
     }
 
-    // Rider-er live location / gram-er nam onujayi filter
     const areaKeyword = (rider.liveLocation || rider.address || "").trim();
     const query = {
       status: { $in: ["Accepted", "Preparing"] },
@@ -154,7 +154,6 @@ router.get("/rider/available", protect, async (req, res) => {
       .populate("customerId", "name phone")
       .sort({ createdAt: -1 });
 
-    // Jodi exact gram match na kore, tahole 6 km radius-er sob local order dekhabe
     if (orders.length === 0) {
       orders = await Order.find({
         status: { $in: ["Accepted", "Preparing"] },

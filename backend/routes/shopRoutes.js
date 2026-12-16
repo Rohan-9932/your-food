@@ -5,10 +5,10 @@ const { protect, vendorOnly } = require("../middleware/auth");
 
 const router = express.Router();
 
-// Sob dokan dekha
+// Sob dokan dekha (kacher dokan age dekhabe)
 router.get("/", async (req, res) => {
   try {
-    const shops = await Shop.find();
+    const shops = await Shop.find().sort({ distanceKm: 1, createdAt: -1 });
     res.json(shops);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -25,18 +25,32 @@ router.get("/:shopId/menu", async (req, res) => {
   }
 });
 
-// Notun dokan create kora (Vendor)
+// Notun dokan create kora (4 km er moddhe ₹30, 5-11 km hole ₹60)
 router.post("/create", protect, vendorOnly, async (req, res) => {
   try {
-    const { shopName, shopType, address, deliveryCharge, deliveryTime, image } =
-      req.body;
+    const {
+      shopName,
+      shopType,
+      address,
+      distanceKm,
+      googleMapLink,
+      deliveryCharge,
+      deliveryTime,
+      image,
+    } = req.body;
+
+    const dist = Number(distanceKm) || (shopType === "local_stall" ? 3 : 10);
+    const autoDeliveryCharge = dist <= 4 ? 30 : 60;
+
     const shop = await Shop.create({
       ownerId: req.user.id,
       shopName,
       shopType,
       address,
-      deliveryCharge,
-      deliveryTime,
+      distanceKm: dist,
+      googleMapLink: googleMapLink || "",
+      deliveryCharge: deliveryCharge || autoDeliveryCharge,
+      deliveryTime: dist <= 4 ? "20-25 mins" : "45-60 mins (Rider Slot)",
       image,
     });
     res.status(201).json(shop);
